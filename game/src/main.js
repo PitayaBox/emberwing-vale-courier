@@ -101,8 +101,9 @@ window.addEventListener("keydown", (e) => {
   sound.ensure();
   if (k === "enter") startIfTitle();
   if (k === "r" && game.state !== "title") reset();
-  if (k === "p" && (game.state === "flying" || game.state === "paused")) {
+  if ((k === "p" || k === "escape") && (game.state === "flying" || game.state === "paused")) {
     game.state = game.state === "flying" ? "paused" : "flying";
+    say(game.state === "paused" ? "PAUSED" : "RESUMED", "P or Esc to toggle pause", 1.4);
   }
   if (k === "c") game.camera = game.camera === "chase" ? "cockpit" : "chase";
   if (k === "m") { sound.muted = !sound.muted; say(sound.muted ? "SOUND OFF" : "SOUND ON", "", 1.4); }
@@ -117,7 +118,9 @@ canvas.addEventListener("pointermove", (e) => {
 });
 canvas.addEventListener("pointerdown", startIfTitle);
 canvas.addEventListener("wheel", (e) => {
-  game.plane.throttle = clamp(game.plane.throttle - Math.sign(e.deltaY) * 0.08, 0, 1);
+  // Hold Shift for fine throttle trim on approach; plain wheel steps faster.
+  const step = e.shiftKey ? 0.02 : 0.08;
+  game.plane.throttle = clamp(game.plane.throttle - Math.sign(e.deltaY) * step, 0, 1);
 }, { passive: true });
 
 function dropParcel() {
