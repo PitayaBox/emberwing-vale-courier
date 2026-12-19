@@ -1,0 +1,1 @@
+{"description":"Emberwing Vale Courier: an original offline browser flight game — take off, thread eight gates, drop mail, land home.","engines":{"node":">=22.18"},"name":"emberwing-vale-courier","private":true,"scripts":{"hand-in":"node main.ts"},"type":"module","version":"1.0.0"}
