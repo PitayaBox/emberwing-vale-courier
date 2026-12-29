@@ -1,4 +1,4 @@
-// Hospital Visit Navigator v2 (build 3)
+// Hospital Visit Navigator v3
 import SwiftUI
 import Vision
 import AVFoundation
@@ -232,11 +232,11 @@ enum SlipParser {
 
 final class Speaker {
     private let synth = AVSpeechSynthesizer()
-    func speak(_ text: String) {
+    func speak(_ text: String, rate: Float = 0.45) {
         synth.stopSpeaking(at: .immediate)
         let utterance = AVSpeechUtterance(string: text)
         utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
-        utterance.rate = 0.45
+        utterance.rate = rate
         synth.speak(utterance)
     }
 }
@@ -280,7 +280,7 @@ struct CameraPicker: UIViewControllerRepresentable {
 private let navy = Color(red: 0.04, green: 0.16, blue: 0.28)
 
 struct ContentView: View {
-    enum Screen { case home, confirm, steps }
+    enum Screen { case home, confirm, steps, done }
     @State private var screen: Screen = .home
     @State private var fields = SlipFields()
     @State private var steps: [VisitStep] = []
@@ -292,6 +292,8 @@ struct ContentView: View {
     @State private var cameraUnavailable = false
     @State private var photoItem: PhotosPickerItem?
     private let speaker = Speaker()
+    @AppStorage("textScale") private var textScale = 1  // 0 standard, 1 large, 2 extra large
+    @AppStorage("speechRate") private var speechRate = 0.45
 
     var body: some View {
         ZStack {
@@ -302,6 +304,7 @@ struct ContentView: View {
                 case .home: home
                 case .confirm: confirm
                 case .steps: stepScreen
+                case .done: doneScreen
                 }
             }
             .padding(24)
@@ -314,6 +317,7 @@ struct ContentView: View {
                 }
             }
         }
+        .dynamicTypeSize(textScale == 0 ? .large : (textScale == 1 ? .xLarge : .accessibility2))
         .sheet(isPresented: $showCamera) {
             CameraPicker { image in read(image: image, sample: nil) }
                 .ignoresSafeArea()
@@ -342,7 +346,7 @@ struct ContentView: View {
                 .foregroundStyle(.white)
                 .multilineTextAlignment(.center)
             Text(badge.isEmpty
-                 ? "One big step at a time. Works offline."
+                 ? "A hospital slip is a wall of small print.\nThis turns it into one big step at a time."
                  : badge)
                 .font(.subheadline.bold())
                 .foregroundStyle(.yellow)
@@ -406,6 +410,47 @@ struct ContentView: View {
                     .accessibilityLabel("Try sample: \(sample.title), \(sample.subtitle)")
                 }
 
+                // Before -> after preview: the whole idea in one glance.
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("YOUR SLIP").font(.caption.bold()).foregroundStyle(.gray)
+                        Text("Floor 3 · Window 12\nQueue A128 · 09:30")
+                            .font(.footnote).foregroundStyle(.black.opacity(0.7))
+                    }
+                    Image(systemName: "arrow.right.circle.fill")
+                        .font(.title).foregroundStyle(navy)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("YOUR STEPS").font(.caption.bold()).foregroundStyle(.gray)
+                        Text("Go to Floor 3")
+                            .font(.title3.bold()).foregroundStyle(.black)
+                    }
+                    Spacer()
+                }
+                .padding(16)
+                .background(Color.white.opacity(0.92))
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Example: a slip saying Floor 3, Window 12, Queue A128 becomes big step cards, starting with Go to Floor 3")
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Reading comfort").font(.headline).foregroundStyle(.white)
+                    Picker("Text size", selection: $textScale) {
+                        Text("Standard").tag(0)
+                        Text("Large").tag(1)
+                        Text("Extra large").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityLabel("Text size")
+                    HStack {
+                        Text("Voice speed").foregroundStyle(.white)
+                        Slider(value: $speechRate, in: 0.35...0.6)
+                            .accessibilityLabel("Voice speed")
+                    }
+                }
+                .padding(16)
+                .background(Color.white.opacity(0.14))
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+
                 Text("Your photo is read on this device only. Nothing is uploaded.")
                     .font(.footnote).foregroundStyle(.white.opacity(0.8))
                     .multilineTextAlignment(.center)
@@ -441,12 +486,15 @@ struct ContentView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 16))
                     .accessibilityLabel("Slip type")
 
+                    groupLabel("Where to go")
                     fieldRow("Department", "e.g. Cardiology", $fields.department)
                     fieldRow("Exam item", "e.g. Blood test", $fields.item)
+                    groupLabel("When")
                     fieldRow("Time", "e.g. 09:30", $fields.time)
                     fieldRow("Floor", "e.g. 3", $fields.floor)
                     fieldRow("Window", "e.g. 12", $fields.window)
                     fieldRow("Queue number", "e.g. A128", $fields.queue)
+                    groupLabel("What to bring")
                     fieldRow("Bring", "e.g. ID card + insurance card", $fields.bring)
 
                     if !ocrLines.isEmpty {
@@ -486,10 +534,23 @@ struct ContentView: View {
         }
     }
 
+    private func groupLabel(_ text: String) -> some View {
+        Text(text.uppercased())
+            .font(.caption.bold()).foregroundStyle(.yellow)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, 6)
+    }
+
     private func fieldRow(_ label: String, _ placeholder: String,
                           _ value: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.headline).foregroundStyle(navy)
+            HStack {
+                Text(label).font(.headline).foregroundStyle(navy)
+                if value.wrappedValue.isEmpty {
+                    Label("Please check", systemImage: "exclamationmark.circle.fill")
+                        .font(.caption.bold()).foregroundStyle(.orange)
+                }
+            }
             TextField(placeholder, text: value)
                 .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(.black)
@@ -500,6 +561,8 @@ struct ContentView: View {
         .padding(14)
         .background(Color.white)
         .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16)
+            .stroke(value.wrappedValue.isEmpty ? Color.orange : Color.clear, lineWidth: 2))
     }
 
     // MARK: Steps
@@ -507,8 +570,14 @@ struct ContentView: View {
     private var stepScreen: some View {
         VStack(spacing: 18) {
             VStack(spacing: 8) {
-                ProgressView(value: Double(index + 1), total: Double(max(steps.count, 1)))
-                    .tint(.yellow)
+                HStack(spacing: 6) {
+                    ForEach(steps.indices, id: \.self) { i in
+                        Capsule()
+                            .fill(i <= index ? Color.yellow : Color.white.opacity(0.3))
+                            .frame(height: 8)
+                    }
+                }
+                .animation(.easeInOut, value: index)
                 Text("Step \(index + 1) of \(steps.count)")
                     .font(.headline).foregroundStyle(.white)
             }
@@ -518,9 +587,12 @@ struct ContentView: View {
             if !steps.isEmpty {
                 let step = steps[index]
                 VStack(spacing: 18) {
-                    Image(systemName: step.icon)
-                        .font(.system(size: 64))
-                        .foregroundStyle(navy)
+                    ZStack {
+                        Circle().fill(navy.opacity(0.1)).frame(width: 128, height: 128)
+                        Image(systemName: step.icon)
+                            .font(.system(size: 60))
+                            .foregroundStyle(navy)
+                    }
                     Text(step.title)
                         .font(.system(size: 42, weight: .heavy))
                         .foregroundStyle(.black)
@@ -536,10 +608,12 @@ struct ContentView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 28))
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("\(step.title). \(step.detail)")
+                .id(index)
+                .transition(.move(edge: .trailing).combined(with: .opacity))
 
                 HStack(spacing: 14) {
                     Button {
-                        speaker.speak(steps[index].spoken)
+                        speaker.speak(steps[index].spoken, rate: Float(speechRate))
                     } label: {
                         Label("Listen", systemImage: "speaker.wave.2.fill")
                             .font(.title3.bold())
@@ -551,7 +625,9 @@ struct ContentView: View {
 
                     Button {
                         UINotificationFeedbackGenerator().notificationOccurred(.success)
-                        if index < steps.count - 1 { index += 1 }
+                        withAnimation(.easeInOut) {
+                            if index < steps.count - 1 { index += 1 } else { screen = .done }
+                        }
                     } label: {
                         Label(index == steps.count - 1 ? "Done" : "Done, next",
                               systemImage: "checkmark.circle.fill")
@@ -573,6 +649,58 @@ struct ContentView: View {
                     Button("Start over") { reset() }
                         .font(.headline).foregroundStyle(.white)
                 }
+            }
+        }
+    }
+
+    // MARK: Done (closing loop: recap + restart)
+
+    private var doneScreen: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.system(size: 72)).foregroundStyle(.yellow)
+                Text("You made it")
+                    .font(.system(size: 40, weight: .heavy)).foregroundStyle(.white)
+                Text("Here is your visit at a glance.\nShow this screen if you need help.")
+                    .font(.headline).foregroundStyle(.white.opacity(0.9))
+                    .multilineTextAlignment(.center)
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(steps) { step in
+                        HStack(spacing: 12) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundStyle(.green).font(.title3)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(step.title).font(.headline).foregroundStyle(.black)
+                                Text(step.detail).font(.subheadline)
+                                    .foregroundStyle(.black.opacity(0.7))
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(20)
+                .background(Color.white)
+                .clipShape(RoundedRectangle(cornerRadius: 24))
+                Button {
+                    speaker.speak("You made it. " + steps.map(\.title).joined(separator: ". "),
+                                  rate: Float(speechRate))
+                } label: {
+                    Label("Listen to summary", systemImage: "speaker.wave.2.fill")
+                        .font(.title3.bold())
+                        .frame(maxWidth: .infinity, minHeight: 60)
+                }
+                .background(Color.white.opacity(0.18)).foregroundStyle(.white)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                Button {
+                    reset()
+                } label: {
+                    Label("Start a new visit", systemImage: "arrow.counterclockwise")
+                        .font(.title3.bold())
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                }
+                .background(Color.yellow).foregroundStyle(.black)
+                .clipShape(RoundedRectangle(cornerRadius: 18))
             }
         }
     }
