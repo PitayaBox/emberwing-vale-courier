@@ -1,4 +1,4 @@
-// Hospital Visit Navigator v3
+// Hospital Visit Navigator v3.1
 import SwiftUI
 import Vision
 import AVFoundation
