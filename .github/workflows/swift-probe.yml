@@ -48,7 +48,7 @@ jobs:
           xcrun simctl launch "$UDID" com.pitayabox.probe
           sleep 5
           mkdir -p probe-result
-          xcrun simctl io "$UDID" screenshot probe-result/probe-screenshot.png
+          xcrun simctl io "$UDID" screenshot --display=1 probe-result/probe-screenshot.png || xcrun simctl io "$UDID" screenshot probe-result/probe-screenshot.png
       - name: Upload screenshot artifact
         uses: actions/upload-artifact@v4
         with:
