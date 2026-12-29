@@ -1,0 +1,62 @@
+name: swift-probe
+
+on:
+  push:
+    branches: [swift-probe]
+    paths:
+      - ".github/workflows/swift-probe.yml"
+      - "probe/**"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-screenshot:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Environment versions
+        run: |
+          sw_vers
+          ls -d /Applications/Xcode*.app 2>/dev/null || true
+          LATEST=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          sudo xcode-select -s "$LATEST/Contents/Developer"
+          xcodebuild -version
+          xcrun simctl list runtimes | tail -20
+      - name: Build for iOS Simulator
+        run: |
+          time xcodebuild -project probe/ProbeApp.xcodeproj -scheme ProbeApp -configuration Debug -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Boot simulator, install, launch, screenshot
+        run: |
+          APP=$(find build -name "ProbeApp.app" -type d | head -1)
+          UDID=$(xcrun simctl list devices available --json | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          cands=[]
+          for runtime, devs in d.items():
+              if 'iOS' not in runtime: continue
+              for dev in devs:
+                  if dev.get('isAvailable') and dev['name'].startswith('iPhone'):
+                      cands.append((runtime, dev['name'], dev['udid']))
+          cands.sort()
+          print(cands[-1][2])
+          ")
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch "$UDID" com.pitayabox.probe
+          sleep 5
+          mkdir -p probe-result
+          xcrun simctl io "$UDID" screenshot probe-result/probe-screenshot.png
+      - name: Upload screenshot artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-screenshot
+          path: probe-result/probe-screenshot.png
+      - name: Commit screenshot back to branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add probe-result/probe-screenshot.png
+          if git diff --cached --quiet; then echo unchanged; else git commit -m "probe screenshot [skip ci]"; git push origin HEAD:swift-probe; fi
