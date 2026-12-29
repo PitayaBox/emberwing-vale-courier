@@ -383,6 +383,28 @@ struct ContentView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 18))
                 .accessibilityLabel("Choose a photo of your hospital slip")
 
+                // Before -> after preview: the whole idea in one glance.
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("YOUR SLIP").font(.caption.bold()).foregroundStyle(.gray)
+                        Text("Floor 3 · Window 12\nQueue A128 · 09:30")
+                            .font(.footnote).foregroundStyle(.black.opacity(0.7))
+                    }
+                    Image(systemName: "arrow.right.circle.fill")
+                        .font(.title).foregroundStyle(navy)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("YOUR STEPS").font(.caption.bold()).foregroundStyle(.gray)
+                        Text("Go to Floor 3")
+                            .font(.title3.bold()).foregroundStyle(.black)
+                    }
+                    Spacer()
+                }
+                .padding(16)
+                .background(Color.white.opacity(0.92))
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Example: a slip saying Floor 3, Window 12, Queue A128 becomes big step cards, starting with Go to Floor 3")
+
                 Text("No slip handy? Try a sample:")
                     .font(.headline).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -409,28 +431,6 @@ struct ContentView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 18))
                     .accessibilityLabel("Try sample: \(sample.title), \(sample.subtitle)")
                 }
-
-                // Before -> after preview: the whole idea in one glance.
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("YOUR SLIP").font(.caption.bold()).foregroundStyle(.gray)
-                        Text("Floor 3 · Window 12\nQueue A128 · 09:30")
-                            .font(.footnote).foregroundStyle(.black.opacity(0.7))
-                    }
-                    Image(systemName: "arrow.right.circle.fill")
-                        .font(.title).foregroundStyle(navy)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("YOUR STEPS").font(.caption.bold()).foregroundStyle(.gray)
-                        Text("Go to Floor 3")
-                            .font(.title3.bold()).foregroundStyle(.black)
-                    }
-                    Spacer()
-                }
-                .padding(16)
-                .background(Color.white.opacity(0.92))
-                .clipShape(RoundedRectangle(cornerRadius: 18))
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Example: a slip saying Floor 3, Window 12, Queue A128 becomes big step cards, starting with Go to Floor 3")
 
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Reading comfort").font(.headline).foregroundStyle(.white)
